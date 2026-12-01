@@ -1434,7 +1434,7 @@ async function boot() {
   await sleep(160);
   setProgress(0.82, '点亮星辰与雪…');
   await sleep(200);
-  setProgress(1, 'Merry Christmas');
+  setProgress(1, ' ');
   await sleep(420);
 
   els.loader.classList.add('is-done');
