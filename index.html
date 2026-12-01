@@ -32,23 +32,24 @@
   </div>
 </header>
 
-<!-- ── 手势面板 ───────────────────────────────────────── -->
+<!-- ── 手势面板（默认收起为角落图标，点开才显示画面） ──── -->
 <aside class="hud" id="hud" hidden aria-live="polite">
-  <div class="hud__stage">
-    <video id="cam" playsinline muted autoplay></video>
-    <canvas id="camCanvas" width="252" height="189"></canvas>
-    <div class="hud__scan" aria-hidden="true"></div>
-    <span class="hud__badge" id="hudBadge">CAM</span>
-    <div class="hud__splash" id="hudSplash">正在唤醒手势…</div>
-  </div>
-  <div class="hud__meta">
-    <div class="hud__gesture">
-      <span class="hud__icon" id="gestureIcon">✋</span>
-      <span class="hud__name" id="gestureName">等待手势</span>
+  <button class="hud__mini" id="hudMini" type="button" aria-label="展开手势画面" aria-expanded="false">
+    <span class="hud__icon" id="gestureIcon">✋</span>
+  </button>
+  <div class="hud__panel">
+    <div class="hud__stage">
+      <video id="cam" playsinline muted autoplay></video>
+      <canvas id="camCanvas" width="252" height="189"></canvas>
+      <div class="hud__scan" aria-hidden="true"></div>
+      <div class="hud__splash" id="hudSplash" aria-hidden="true"></div>
     </div>
-    <div class="hud__bar"><i id="gestureBar"></i></div>
+    <button class="hud__close" id="btnHudClose" type="button" aria-label="收起手势画面">✕</button>
+    <div class="hud__meta" hidden>
+      <span class="hud__name" id="gestureName">等待手势</span>
+      <span class="hud__bar"><i id="gestureBar"></i></span>
+    </div>
   </div>
-  <button class="hud__close" id="btnHudClose" type="button" aria-label="关闭手势面板">✕</button>
 </aside>
 
 <!-- ── 操作栏 ─────────────────────────────────────────── -->
