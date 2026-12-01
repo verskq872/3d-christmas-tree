@@ -239,11 +239,40 @@ body {
   inset: 0;
   display: grid;
   place-items: center;
+  justify-items: center;
+  gap: 7px;
   font-size: 0;
   line-height: 0;
   color: transparent;
   background: rgba(3, 12, 10, 0.55);
   transition: opacity 0.35s;
+}
+.hud__pct {
+  font-size: 10px;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 10px rgba(125, 255, 201, 0.55);
+}
+.hud__progress {
+  height: 2px;
+  margin-top: 6px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.09);
+  overflow: hidden;
+  opacity: 1;
+  transition: opacity 0.4s;
+}
+.hud__progress.is-off { opacity: 0; }
+.hud__progress i {
+  display: block;
+  height: 100%;
+  width: 0%;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--accent), var(--gold));
+  box-shadow: 0 0 10px rgba(125, 255, 201, 0.7);
+  transition: width 0.18s linear;
 }
 .hud__splash::after {
   content: "";
