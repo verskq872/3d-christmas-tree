@@ -6,7 +6,7 @@
  * · 交互：鼠标拖拽 / 滚轮 / 双击，以及摄像头手势（见 gestures.js）
  */
 import * as THREE from 'three';
-import { createHandTracker } from './gestures.js';
+import { createHandTracker } from './gestures.js?v=4';
 
 /* ══════════════════════════════════════════════════════════════
    0. 基础工具
