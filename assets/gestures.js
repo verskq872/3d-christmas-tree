@@ -98,10 +98,20 @@ export function createHandTracker(opts = {}) {
 
   const url = (p) => new URL(p, document.baseURI).href;
 
-  /** 带进度地预取模型，返回 blob URL（失败则退回原始地址） */
+  /** 带进度地预取模型，返回 blob URL（失败则退回原始地址）；命中 Cache Storage 时秒开 */
   async function prefetchModel(path, onProgress) {
     const href = url(path);
+    const CACHE = 'mp-hand-landmarker-v1';
     try {
+      if ('caches' in self) {
+        const cache = await caches.open(CACHE);
+        const hit = await cache.match(href);
+        if (hit) {
+          onProgress(1);
+          return URL.createObjectURL(await hit.blob());
+        }
+      }
+
       const buf = await new Promise((resolve, reject) => {
         const xhr = new XMLHttpRequest();
         xhr.open('GET', href, true);
@@ -116,6 +126,12 @@ export function createHandTracker(opts = {}) {
         xhr.onerror = () => reject(new Error('network'));
         xhr.send();
       });
+
+      if ('caches' in self) {
+        caches.open(CACHE)
+          .then((c) => c.put(href, new Response(buf.slice(0))))
+          .catch(() => {});
+      }
       return URL.createObjectURL(new Blob([buf], { type: 'application/octet-stream' }));
     } catch (err) {
       console.warn('[gesture] 模型预取失败，回退直连：', err);
@@ -132,27 +148,32 @@ export function createHandTracker(opts = {}) {
     if (running || starting) return;
     starting = true;
     try {
-      onStatus({ phase: 'loading', message: '准备手势模型…', progress: 0 });
-
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         throw Object.assign(new Error('浏览器不支持摄像头'), { code: 'unsupported' });
       }
 
-      onStatus({ phase: 'loading', message: '请求摄像头权限…', progress: 0.04 });
-      stream = await navigator.mediaDevices.getUserMedia({
+      onStatus({ phase: 'loading', message: '请求摄像头权限…', progress: 0.02 });
+
+      // 摄像头 / 模型 / 推理模块 三路并发，谁慢等谁
+      const camPromise = navigator.mediaDevices.getUserMedia({
         audio: false,
         video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } }
       });
-      video.srcObject = stream;
-      await video.play().catch(() => {});
-
-      onStatus({ phase: 'loading', message: '下载手势模型…', progress: 0.08 });
-      const modelUrl = await prefetchModel('./vendor/mediapipe/hand_landmarker.task', (p) => {
-        onStatus({ phase: 'loading', message: '下载手势模型…', progress: 0.08 + p * 0.62 });
+      const modelPromise = prefetchModel('./vendor/mediapipe/hand_landmarker.task', (p) => {
+        onStatus({ phase: 'loading', message: '下载手势模型…', progress: 0.1 + p * 0.5 });
       });
+      const modulePromise = loadModule();
+
+      stream = await camPromise;
+      video.srcObject = stream;
+      video.play().catch(() => {});
+      startPreview();  // 权限一到就先把画面亮出来，模型继续在后台下载
+
+      onStatus({ phase: 'loading', message: '准备手势模型…', progress: 0.08 });
+      const modelUrl = await modelPromise;
 
       onStatus({ phase: 'loading', message: '加载推理引擎…', progress: 0.72 });
-      const vision = await loadModule();
+      const vision = await modulePromise;
       const fileset = await vision.FilesetResolver.forVisionTasks(url('./vendor/mediapipe/wasm'));
 
       onStatus({ phase: 'loading', message: '初始化神经网络…', progress: 0.86 });
@@ -177,6 +198,7 @@ export function createHandTracker(opts = {}) {
 
       onStatus({ phase: 'ready', message: '手势已就绪', progress: 1 });
       running = true;
+      stopPreview();
       loop();
     } catch (err) {
       console.error('[gesture]', err);
@@ -197,6 +219,7 @@ export function createHandTracker(opts = {}) {
     running = false;
     if (raf) cancelAnimationFrame(raf);
     raf = 0;
+    stopPreview();
     if (stream) {
       stream.getTracks().forEach((t) => t.stop());
       stream = null;
@@ -207,6 +230,23 @@ export function createHandTracker(opts = {}) {
       landmarker = null;
     }
     lastVideoTime = -1;
+  }
+
+  /* ── 模型就绪前的预览：只画摄像头画面，让「点开就有画面」 ── */
+  let previewRaf = 0;
+  function startPreview() {
+    if (!preview) return;
+    stopPreview();
+    const tick = () => {
+      if (landmarker) { stopPreview(); return; }
+      if (video.readyState >= 2) draw(null);
+      previewRaf = requestAnimationFrame(tick);
+    };
+    previewRaf = requestAnimationFrame(tick);
+  }
+  function stopPreview() {
+    if (previewRaf) cancelAnimationFrame(previewRaf);
+    previewRaf = 0;
   }
 
   function loop() {

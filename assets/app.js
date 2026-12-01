@@ -162,6 +162,20 @@ float starField(vec2 uv, float cell, float keep, float core, float speed) {
   return s;
 }
 
+// 流星：一条拖尾划过夜空
+float meteor(vec2 uv, float offset, float speed) {
+  float t = fract(uTime * speed + offset);
+  float life = smoothstep(0.0, 0.06, t) * (1.0 - smoothstep(0.26, 0.42, t));
+  vec2 dir = normalize(vec2(0.88, -0.48));
+  vec2 head = vec2(0.68 - 0.86 * t, 0.94 - 0.47 * t);
+  vec2 q = uv - head;
+  float bh = -dot(q, dir);
+  float perp = abs(dot(q, vec2(-dir.y, dir.x)));
+  float tail = smoothstep(0.40, 0.02, bh) * step(-0.04, bh);
+  float line = exp(-perp * perp * 9000.0);
+  return tail * line * life;
+}
+
 vec3 sky(vec2 uv) {
   float aspect = uResolution.x / max(uResolution.y, 1.0);
   vec3 top = vec3(0.004, 0.011, 0.019);
@@ -192,6 +206,10 @@ vec3 sky(vec2 uv) {
   st += starField(uv, 4.7, 0.9820, 0.075, 2.4) * 0.75;
   st += starField(uv, 9.5, 0.9500, 0.060, 3.3) * 0.55;
   c += vec3(0.66, 0.76, 0.94) * st * smoothstep(0.02, 0.35, uv.y);
+
+  // 流星（两道，交替划过）
+  float mt = meteor(uv, 0.0, 0.055) + meteor(uv, 0.55, 0.037) * 0.8;
+  c += vec3(0.78, 0.90, 1.0) * mt * 1.4;
 
   return c;
 }
@@ -278,7 +296,7 @@ class PostFX {
         tBloom: { value: null },
         uResolution: { value: new THREE.Vector2(1, 1) },
         uTime: { value: 0 },
-        uBloom: { value: 0.62 },
+        uBloom: { value: 0.72 },
         uExposure: { value: 0.92 },
         uTint: { value: new THREE.Color(1, 1, 1) }
       },
