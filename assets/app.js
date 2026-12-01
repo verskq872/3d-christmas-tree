@@ -150,6 +150,18 @@ vec3 ACES(vec3 x) {
   return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
 }
 
+// 一层星点：cell 越小越密，keep 越大越稀
+float starField(vec2 uv, float cell, float keep, float core, float speed) {
+  vec2 g = uv * uResolution / cell;
+  vec2 id = floor(g);
+  vec2 f = fract(g) - 0.5;
+  float h = hash21(id);
+  float d = length(f);
+  float s = (1.0 - smoothstep(0.0, core, d)) * step(keep, h);
+  s *= 0.55 + 0.45 * sin(uTime * speed + h * 43.0);
+  return s;
+}
+
 vec3 sky(vec2 uv) {
   float aspect = uResolution.x / max(uResolution.y, 1.0);
   vec3 top = vec3(0.004, 0.011, 0.019);
@@ -168,14 +180,18 @@ vec3 sky(vec2 uv) {
   band *= sin(uv.x * 2.1 - uTime * 0.031 + 1.7) * 0.5 + 0.5;
   c += vec3(0.006, 0.026, 0.022) * band * smoothstep(0.5, 1.0, uv.y);
 
-  // 星点
-  vec2 g = uv * uResolution / 2.5;
-  vec2 id = floor(g);
-  vec2 f = fract(g) - 0.5;
-  float h = hash21(id);
-  float star = smoothstep(0.075, 0.0, length(f)) * step(0.9975, h);
-  star *= 0.5 + 0.5 * sin(uTime * 1.7 + h * 40.0);
-  c += vec3(0.55, 0.68, 0.78) * star * 0.55 * smoothstep(0.1, 0.5, uv.y);
+  // 星云（淡银河带）
+  float n1 = sin(uv.x * 3.2 + sin(uv.y * 2.4 + uTime * 0.02) * 1.35) * 0.5 + 0.5;
+  float n2 = sin(uv.y * 4.6 - uv.x * 1.7 + uTime * 0.012) * 0.5 + 0.5;
+  float neb = smoothstep(0.52, 1.0, n1 * 0.62 + n2 * 0.55);
+  neb *= smoothstep(0.0, 0.5, uv.y) * (1.0 - smoothstep(0.55, 1.05, abs(uv.x - 0.5) * 1.5));
+  c += mix(vec3(0.020, 0.032, 0.075), vec3(0.055, 0.028, 0.070), n2) * neb * 1.15;
+
+  // 星点：细密 → 明亮 → 疏散，三层叠加
+  float st = starField(uv, 2.2, 0.9920, 0.085, 1.6) * 0.55;
+  st += starField(uv, 4.7, 0.9820, 0.075, 2.4) * 0.75;
+  st += starField(uv, 9.5, 0.9500, 0.060, 3.3) * 0.55;
+  c += vec3(0.66, 0.76, 0.94) * st * smoothstep(0.02, 0.35, uv.y);
 
   return c;
 }
@@ -1088,6 +1104,7 @@ const els = {
   loadPct: document.getElementById('loadPct'),
   loadSub: document.getElementById('loadSub'),
   hud: document.getElementById('hud'),
+  hudMini: document.getElementById('hudMini'),
   hudSplash: document.getElementById('hudSplash'),
   cam: document.getElementById('cam'),
   camCanvas: document.getElementById('camCanvas'),
@@ -1189,9 +1206,8 @@ function onGestureStatus(s) {
     }
   }
   if (s.phase === 'error') {
-    els.hud.hidden = false;
-    els.hudSplash.classList.remove('is-off');
-    els.hudSplash.textContent = s.message;
+    els.hud.hidden = true;
+    els.hud.classList.remove('is-open');
     els.btnGesture.setAttribute('aria-pressed', 'false');
     state.gestureOn = false;
     state.expandGoal = 0;
@@ -1204,6 +1220,7 @@ async function toggleGesture() {
     tracker.stop();
     state.gestureOn = false;
     els.btnGesture.setAttribute('aria-pressed', 'false');
+    els.hud.classList.remove('is-open');
     els.hud.hidden = true;
     state.expandGoal = 0;
     toast('👋 已关闭手势');
@@ -1212,6 +1229,7 @@ async function toggleGesture() {
 
   state.gestureOn = true;
   els.btnGesture.setAttribute('aria-pressed', 'true');
+  els.hud.classList.remove('is-open');
   els.hud.hidden = false;
   els.hudSplash.classList.remove('is-off');
   els.hudSplash.textContent = '正在请求摄像头…';
@@ -1243,11 +1261,13 @@ els.btnHelp.addEventListener('click', () => {
   els.help.hidden = !els.help.hidden;
   els.btnHelp.setAttribute('aria-expanded', String(!els.help.hidden));
 });
+els.hudMini.addEventListener('click', () => {
+  els.hud.classList.add('is-open');
+  els.hudMini.setAttribute('aria-expanded', 'true');
+});
 els.btnHudClose.addEventListener('click', () => {
-  if (tracker.running) tracker.stop();
-  state.gestureOn = false;
-  els.btnGesture.setAttribute('aria-pressed', 'false');
-  els.hud.hidden = true;
+  els.hud.classList.remove('is-open');
+  els.hudMini.setAttribute('aria-expanded', 'false');
 });
 
 /* ══════════════════════════════════════════════════════════════
